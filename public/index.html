@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-CAM Live Stream</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #4a4a4a;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .video-container {
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 10px;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+        
+        #videoStream {
+            max-width: 100%;
+            border-radius: 8px;
+            border: 3px solid #ddd;
+            background: #000;
+            min-height: 300px;
+        }
+        
+        .placeholder {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #888;
+            font-size: 18px;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(to right, #667eea, #764ba2);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .status-container {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        .status-box {
+            padding: 15px;
+            border-radius: 8px;
+            flex: 1;
+            min-width: 200px;
+            margin: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .wifi-status {
+            background-color: #e8f4fd;
+            color: #0a6c9f;
+        }
+        
+        .server-status {
+            background-color: #fef7e0;
+            color: #8e6c04;
+        }
+        
+        .stream-status {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .connected {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .instructions {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid #667eea;
+            margin: 20px 0;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        
+        .log {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            margin: 20px 0;
+        }
+        
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ESP32-CAM Live Stream</h1>
+        
+        <div class="instructions">
+            <h3>Setup Instructions:</h3>
+            <ol>
+                <li>Update the WiFi credentials in the ESP32 code</li>
+                <li>Set the Replit URL in the ESP32 code to: <code id="replitUrl"></code></li>
+                <li>Upload the code to your ESP32-CAM</li>
+                <li>Wait for the ESP32 to connect and start sending images</li>
+            </ol>
+        </div>
+        
+        <div class="status-container">
+            <div class="status-box wifi-status">
+                <h3>WiFi Status</h3>
+                <p id="wifiStatus">Checking...</p>
+            </div>
+            <div class="status-box server-status">
+                <h3>Server Status</h3>
+                <p id="serverStatus">Checking...</p>
+            </div>
+            <div class="status-box stream-status">
+                <h3>Stream Status</h3>
+                <p id="streamStatus">Inactive</p>
+            </div>
+        </div>
+        
+        <div class="video-container">
+            <img id="videoStream" src="" alt="Live Stream">
+            <div id="placeholder" class="placeholder">Waiting for stream to start...</div>
+        </div>
+        
+        <div class="controls">
+            <button onclick="startStream()">Start Stream</button>
+            <button onclick="stopStream()">Stop Stream</button>
+            <button onclick="captureSnapshot()">Capture Snapshot</button>
+            <button onclick="testConnection()">Test Connection</button>
+        </div>
+        
+        <div class="log">
+            <div id="logContent">Connection log will appear here...</div>
+        </div>
+        
+        <div class="info">
+            <p>This page displays a live stream from an ESP32-CAM device. The ESP32 captures images and sends them to this Replit server, which then displays them in near real-time.</p>
+            <p>If you're experiencing connection issues (Error code: -3), try the following:</p>
+            <ul>
+                <li>Check that your Replit URL is correct</li>
+                <li>Ensure your ESP32 has a stable WiFi connection</li>
+                <li>Try the "Test Connection" button to verify server connectivity</li>
+            </ul>
+        </div>
+        
+        <div class="footer">
+            <p>ESP32-CAM to Replit Stream | Created with HTML, JavaScript, and Node.js</p>
+        </div>
+    </div>
+
+    <script>
+        // Get current Replit URL
+        document.getElementById('replitUrl').textContent = window.location.origin + '/upload';
+        
+        let streamInterval;
+        const videoElement = document.getElementById('videoStream');
+        const placeholder = document.getElementById('placeholder');
+        const wifiStatus = document.getElementById('wifiStatus');
+        const serverStatus = document.getElementById('serverStatus');
+        const streamStatus = document.getElementById('streamStatus');
+        const logContent = document.getElementById('logContent');
+        
+        // Function to add log entry
+        function addLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logContent.innerHTML = `<div>[${timestamp}] ${message}</div>` + logContent.innerHTML;
+        }
+        
+        // Function to update the video stream
+        function updateStream() {
+            // Add a timestamp to prevent caching
+            const timestamp = new Date().getTime();
+            videoElement.src = '/latest-image?' + timestamp;
+            
+            videoElement.onload = function() {
+                placeholder.style.display = 'none';
+                videoElement.style.display = 'block';
+                streamStatus.textContent = 'Active';
+                streamStatus.parentElement.className = 'status-box connected';
+                addLog('Image loaded successfully');
+            };
+            
+            videoElement.onerror = function() {
+                videoElement.style.display = 'none';
+                placeholder.style.display = 'block';
+                streamStatus.textContent = 'Error loading image';
+                streamStatus.parentElement.className = 'status-box stream-status';
+                addLog('Error loading image');
+            };
+        }
+        
+        // Function to check server status
+        async function checkServerStatus() {
+            try {
+                const response = await fetch('/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    serverStatus.textContent = 'Online';
+                    serverStatus.parentElement.className = 'status-box connected';
+                    addLog('Server is online. Last update: ' + data.lastUpdate);
+                } else {
+                    serverStatus.textContent = 'Offline';
+                    serverStatus.parentElement.className = 'status-box server-status';
+                    addLog('Server responded with error');
+                }
+            } catch (error) {
+                serverStatus.textContent = 'Connection Failed';
+                serverStatus.parentElement.className = 'status-box stream-status';
+                addLog('Server connection failed: ' + error.message);
+            }
+        }
+        
+        // Function to test connection
+        async function testConnection() {
+            addLog('Testing connection to server...');
+            await checkServerStatus();
+        }
+        
+        // Function to start the stream
+        function startStream() {
+            if (streamInterval) {
+                clearInterval(streamInterval);
+            }
+            updateStream();
+            streamInterval = setInterval(updateStream, 2000);
+            streamStatus.textContent = 'Starting...';
+            addLog('Starting stream...');
+        }
+        
+        // Function to stop the stream
+        function stopStream() {
+            if (streamInterval) {
+                clearInterval(streamInterval);
+                streamInterval = null;
+            }
+            videoElement.src = '';
+            videoElement.style.display = 'none';
+            placeholder.style.display = 'block';
+            streamStatus.textContent = 'Inactive';
+            streamStatus.parentElement.className = 'status-box stream-status';
+            addLog('Stream stopped');
+        }
+        
+        // Function to capture a snapshot
+        function captureSnapshot() {
+            if (videoElement.src) {
+                const link = document.createElement('a');
+                link.download = 'esp32-snapshot.jpg';
+                link.href = videoElement.src;
+                link.click();
+                addLog('Snapshot downloaded');
+            } else {
+                alert('Start the stream first!');
+                addLog('Snapshot attempt failed - no active stream');
+            }
+        }
+        
+        // Initialize on page load
+        window.onload = function() {
+            addLog('Page loaded');
+            checkServerStatus();
+            startStream();
+        };
+    </script>
+</body>
+</html>
